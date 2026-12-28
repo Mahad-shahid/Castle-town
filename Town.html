@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Japanese castle town</title>
+<meta name="claude:search" content="A small walkable 3D Japanese castle town with a keep, moat, bridge, gate, houses and cherry trees. You explore in first person and change the time of day and switch between spring and winter.">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f4f6f8;--ink:#1f2a44;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--paper:#1b2132;--ink:#eef0f6;color-scheme:dark}}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font:15px system-ui,sans-serif}
+canvas{position:fixed;inset:0;touch-action:none;display:block}
+h1,.bar{position:fixed;left:12px;background:var(--paper);border-radius:6px;margin:0;padding:8px 12px}
+h1{top:calc(12px + env(safe-area-inset-top,0px));font:700 17px "Shippori Mincho",serif}
+.bar{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input{flex:1;min-width:120px;accent-color:#b5433a}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--ink);border-radius:4px;padding:6px 14px}
+small{width:100%;opacity:.75}
+#turn{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--paper);border-radius:6px;padding:16px;text-align:center;width:220px;z-index:2}
+#turn[hidden]{display:none}
+@media (orientation:landscape){#turn{display:none}small{display:none}.bar{padding:6px 10px}}
+</style>
+</head>
+<body>
+<h1>Japanese castle town</h1>
+<div id="turn">Turn your phone sideways for the best view. <button id="skip">Stay upright</button></div>
+<div class="bar">
+<label for="t">Time</label><input id="t" type="range" min="0" max="24" step="0.1" value="10">
+<button id="s">Switch to winter</button>
+<button id="g">Turn gyro on</button>
+<button id="full">Full screen</button>
+<small>Drag left side to walk, right side to look. On a keyboard, use WASD.</small>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const R=new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.prepend(R.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(70,1,.1,600);
+C.rotation.order='YXZ';
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+S.background=new THREE.Color();S.fog=new THREE.Fog(0,50,220);
+const hemi=new THREE.HemisphereLight(0xffffff,0x556044,.7),sun=new THREE.DirectionalLight(0xffffff,.8);
+S.add(hemi,sun);
+
+const mat=c=>new THREE.MeshLambertMaterial({color:c,flatShading:true});
+const M={ground:mat(0x7d9a58),road:mat(0xb8a98c),water:mat(0x3f6f83),stone:mat(0x86837c),wall:mat(0xeeeae0),wood:mat(0x4d3526),roof:mat(0x39404a),red:mat(0xa8362b),bloom:mat(0xf2b3c6),gold:mat(0xd2a83f),win:mat(0x241c18)};
+const solid=[];
+function add(g,m,x,y,z){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);S.add(o);return o}
+const box=(w,h,d,m,x,y,z)=>add(new THREE.BoxGeometry(w,h,d),m,x,y+h/2,z);
+const block=(x,z,w,d)=>solid.push([x-w/2-.5,x+w/2+.5,z-d/2-.5,z+d/2+.5]);
+function roof(w,h,d,x,y,z,top=.22){
+  const g=new THREE.CylinderGeometry(top,.707,1,4);g.rotateY(Math.PI/4);
+  add(g,M.roof,x,y+h/2,z).scale.set(w,h,d);
+}
+
+box(400,1,400,M.ground,0,-1.02,0);
+box(6,.05,90,M.road,0,0,25);
+// moat and bridge
+box(140,.05,9,M.water,0,.01,22);
+box(6,.3,11,M.wood,0,0,22);
+for(const x of[-3,3]){box(.25,.25,11,M.red,x,1,22);for(let z=17;z<=27;z+=2.5)box(.3,1.2,.3,M.red,x,0,z)}
+solid.push([-70,-2.6,17,27],[2.6,70,17,27]);
+// outer wall and gate
+for(const s of[-1,1]){
+  box(66,2,2,M.stone,s*37,0,12);box(66,2,1.2,M.wall,s*37,2,12);roof(68,1,2.6,s*37,4,12,.6);block(s*37,12,66,2);
+  box(1,5,2,M.wood,s*3.5,0,12);block(s*3.5,12,1,2);
+}
+box(9,1.4,2.4,M.wall,0,5,12);roof(12,2.4,5,0,6.4,12);
+// townhouses
+for(let i=0;i<4;i++)for(const s of[-1,1]){
+  const z=33+i*9,x=s*9,h=3+(i+(s>0))%2;
+  box(7,h,7,i%2?M.wall:M.wood,x,0,z);block(x,z,7,7);
+  roof(9,2.4,9,x,h,z);
+  box(.15,1.9,1.6,M.win,x-s*3.55,0,z);
+  for(const dz of[-2.2,2.2])box(.15,1,1.4,M.win,x-s*3.55,1.4,z+dz);
+  box(1.4,.15,7.4,M.roof,x-s*4,2.4,z);
+  box(.45,.6,.45,M.red,x-s*4.4,1.7,z-1.3);
+}
+// torii
+for(const x of[-3.2,3.2]){box(.5,5,.5,M.red,x,0,2);block(x,2,.5,.5)}
+box(8.6,.45,.7,M.red,0,4.9,2);box(7,.3,.4,M.red,0,3.9,2);
+// castle keep
+const K=-28;
+const base=new THREE.CylinderGeometry(.6,.707,1,4);base.rotateY(Math.PI/4);
+add(base,M.stone,0,3,K).scale.set(28,6,22);block(0,K,28,22);
+let y=6;
+[[20,15],[15,11],[11,8],[7,6]].forEach(([w,d])=>{
+  box(w,3.2,d,M.wall,0,y,K);
+  for(let x=-w/2+2;x<w/2-1;x+=2.5)box(.9,1.1,.15,M.win,x,y+1,K+d/2+.05);
+  roof(w+4,2.2,d+4,0,y+3.2,K,.4);y+=4.6;
+});
+for(const x of[-1.4,1.4])box(.4,1.2,.4,M.gold,x,y-.4,K);
+// trees and lanterns
+[[-8,8],[8,8],[-15,4],[16,0],[-19,-10],[20,-13],[-12,29],[13,30],[-18,44],[18,52],[-7,-4],[8,-7]].forEach(([x,z],i)=>{
+  box(.5,2.6,.5,M.wood,x,0,z);block(x,z,.5,.5);
+  for(const[a,b,c,r]of[[0,3.6,0,1.7],[1.1,3,.4,1.1],[-1,3.1,-.5,1.2]])
+    add(new THREE.IcosahedronGeometry(r,0),M.bloom,x+a,b,z+c).rotation.y=i;
+});
+const glow=new THREE.MeshBasicMaterial({color:0xffc36b}),lamps=[];
+for(const z of[5,-5,-13])for(const x of[-4,4]){
+  box(.3,1.1,.3,M.stone,x,0,z);lamps.push(box(.6,.5,.6,glow,x,1.1,z));box(1,.25,1,M.stone,x,1.6,z);block(x,z,.6,.6);
+}
+const warm=new THREE.PointLight(0xffa040,0,30);warm.position.set(0,4,-3);S.add(warm);
+// snow and stars
+function cloud(n,size,f){const a=[];for(let i=0;i<n;i++)a.push(...f());const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));const p=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size,fog:false}));S.add(p);return p}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const snow=cloud(2500,.18,()=>[rnd(-40,40),rnd(0,30),rnd(-40,40)]);snow.visible=false;
+const stars=cloud(500,1.2,()=>[rnd(-300,300),rnd(60,250),rnd(-300,300)]);
+
+let winter=false;
+const btn=document.getElementById('s'),slider=document.getElementById('t');
+btn.onclick=()=>{
+  winter=!winter;snow.visible=winter;
+  M.ground.color.set(winter?0xe8edf2:0x7d9a58);M.roof.color.set(winter?0xdfe5ec:0x39404a);
+  M.bloom.color.set(winter?0xf7f9fc:0xf2b3c6);M.water.color.set(winter?0x6d8797:0x3f6f83);
+  btn.textContent=winter?'Switch to spring':'Switch to winter';
+};
+const night=new THREE.Color(0x0e1530),dusk=new THREE.Color(0xe8946a),noon=new THREE.Color(0x9fc8e8),grey=new THREE.Color(0xb9c2cc);
+function light(){
+  const a=(slider.value-6)/12*Math.PI,h=Math.sin(a),day=Math.max(0,Math.min(1,h*2+.3));
+  const sky=S.background.copy(night).lerp(noon,day);
+  if(winter)sky.lerp(grey,day*.6);
+  sky.lerp(dusk,Math.max(0,1-Math.abs(h)*3)*.75);
+  S.fog.color.copy(sky);
+  sun.position.set(Math.cos(a)*50,Math.abs(h)*60+5,30);
+  sun.intensity=.1+day*.7;hemi.intensity=.25+day*.45;
+  warm.intensity=(1-day)*1.4;glow.color.set(day<.5?0xffc36b:0xbfb6a0);
+  stars.visible=day<.25&&!winter;
+}
+
+let yaw=0,pitch=.1,px=0,pz=58,move=null,look=null;
+let gyro=false,ori=null,off=null;
+const $=id=>document.getElementById(id),gb=$('g'),turn=$('turn');
+if(!matchMedia('(pointer:coarse)').matches)turn.hidden=true;
+$('skip').onclick=()=>turn.hidden=true;
+$('full').onclick=async()=>{
+  try{if(document.fullscreenElement){await document.exitFullscreen();return}
+    await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape');
+  }catch(e){if(!document.fullscreenElement)$('full').textContent='Full screen not available'}
+};
+addEventListener('deviceorientation',e=>{if(e.alpha!==null)ori=e});
+gb.onclick=async()=>{
+  if(gyro){gyro=false;gb.textContent='Turn gyro on';return}
+  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=='granted')throw 0}
+  catch(e){gb.textContent='Gyro blocked here';return}
+  ori=null;off=null;gyro=true;gb.textContent='Turn gyro off';
+  setTimeout(()=>{if(gyro&&!ori){gyro=false;gb.textContent='No gyro signal here'}},1500);
+};
+const Q=new THREE.Quaternion(),Qx=new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),E=new THREE.Euler(),X=new THREE.Vector3(0,0,1),Y=new THREE.Vector3(0,1,0),rad=Math.PI/180;
+function aim(){
+  if(!gyro||!ori){C.rotation.set(pitch,yaw,0);return}
+  const ang=((screen.orientation&&screen.orientation.angle)||window.orientation||0)*rad;
+  Q.setFromEuler(E.set(ori.beta*rad,ori.alpha*rad,-ori.gamma*rad,'YXZ')).multiply(Qx).multiply(new THREE.Quaternion().setFromAxisAngle(X,-ang));
+  const h=E.setFromQuaternion(Q,'YXZ').y;
+  if(off===null)off=yaw-h;
+  C.quaternion.copy(Q).premultiply(new THREE.Quaternion().setFromAxisAngle(Y,off));
+  E.setFromQuaternion(C.quaternion,'YXZ');yaw=E.y;pitch=E.x;
+}
+const keys={},el=R.domElement;
+addEventListener('keydown',e=>keys[e.code]=1);addEventListener('keyup',e=>keys[e.code]=0);
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+el.onpointerdown=e=>{
+  el.setPointerCapture(e.pointerId);
+  const p={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};
+  if(e.pointerType==='touch'&&e.clientX<innerWidth/2&&!move)move=p;else look=p;
+};
+el.onpointermove=e=>{
+  if(move&&e.pointerId===move.id){move.dx=e.clientX-move.x;move.dy=e.clientY-move.y}
+  if(look&&e.pointerId===look.id){
+    const turned=(e.clientX-look.x)*.005;yaw+=turned;if(off!==null)off+=turned;pitch=Math.max(-1.2,Math.min(1.2,pitch+(e.clientY-look.y)*.005));
+    look.x=e.clientX;look.y=e.clientY;
+  }
+};
+el.onpointerup=el.onpointercancel=e=>{if(move&&e.pointerId===move.id)move=null;if(look&&e.pointerId===look.id)look=null};
+const free=(x,z)=>Math.abs(x)<60&&z>-60&&z<70&&!solid.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]);
+
+const clock=new THREE.Clock();
+(function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),.05);
+  let f=(keys.KeyW||keys.ArrowUp||0)-(keys.KeyS||keys.ArrowDown||0),r=(keys.KeyD||keys.ArrowRight||0)-(keys.KeyA||keys.ArrowLeft||0);
+  if(move){f=-move.dy/50;r=move.dx/50}
+  const len=Math.max(1,Math.hypot(f,r)),v=8*dt/len;
+  const nx=px+(-Math.sin(yaw)*f+Math.cos(yaw)*r)*v,nz=pz+(-Math.cos(yaw)*f-Math.sin(yaw)*r)*v;
+  if(free(nx,pz))px=nx;if(free(px,nz))pz=nz;
+  C.position.set(px,2,pz);aim();
+  if(winter){const p=snow.geometry.attributes.position;for(let i=1;i<p.array.length;i+=3){p.array[i]-=2.5*dt;if(p.array[i]<0)p.array[i]=30}p.needsUpdate=true;snow.position.set(px,0,pz)}
+  light();R.render(S,C);
+})();
+</script>
+</body>
+</html>
